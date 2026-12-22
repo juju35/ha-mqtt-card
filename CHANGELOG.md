@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 - 2026-12-22
+
+### Fixes
+- The envelopes run to the end of their cable: the header is no longer drawn again with the counts, every two seconds.
+- A broker with more than 5,000 topics a minute no longer slows the browser down, and all its messages are counted.
+
+### Performance
+- Out of the screen, the card draws nothing, and follows the broker half a minute more: scrolling back starts neither the count nor the retained messages again.
+- The busiest topics are worked out about four times faster.
+
 ## 1.0.0 - 2026-12-22
 
 ### Features

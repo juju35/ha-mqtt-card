@@ -9,6 +9,9 @@ const MQ_HOUR = 36e5;
 const MQ_REFRESH = 10 * 60e3;
 // What Home Assistant refused or failed to answer (it is starting, MQTT is reloading) is asked again after this long.
 const MQ_RETRY = 60e3;
+// Out of the screen (scrolled, another tab), the broker is still followed this long: coming back starts neither the count
+// nor the broker's retained messages again.
+const MQ_LEAVE = 30e3;
 const MQ_SLOTS = 48;
 // One loop of the envelopes along the cables (s).
 const MQ_LOOP = 3;
@@ -115,7 +118,21 @@ class MqttCard extends RcCard {
     this._onAway = (ev) => {
       if (rcOutside(this, ev)) this._fold();
     };
-    this._onVisibility = () => this._follow();
+    this._onVisibility = () => {
+      this._follow();
+      if (this._shown()) this._render();
+    };
+  }
+
+  // On screen, as far as known (before the first answer of the observer, it is).
+  _shown() {
+    return this._seen !== false && !document.hidden;
+  }
+
+  // Off the screen, a card already drawn waits to be seen again.
+  set hass(hass) {
+    if (this._sig && this.isConnected && !this._shown()) this._hass = hass;
+    else super.hass = hass;
   }
 
   getCardSize() {
@@ -126,10 +143,11 @@ class MqttCard extends RcCard {
     super.connectedCallback?.();
     this._outside ??= watchOutside(this, this._onAway);
     this._outside.on();
+    this._left = false;
     document.addEventListener("visibilitychange", this._onVisibility);
     // Live: redrawn with the counts of the last minute; the curve is read again now and then.
     this._timer ??= setInterval(() => {
-      if (this._meter) this._render();
+      if (this._meter && this._shown()) this._render();
       const now = Date.now();
       if (this._seen && this._histAt && now - this._histAt > (this._histFailed ? MQ_RETRY : MQ_REFRESH)) this._history();
       if (this._refusedAt && now - this._refusedAt > MQ_RETRY) {
@@ -142,6 +160,8 @@ class MqttCard extends RcCard {
       this._io ??= new IntersectionObserver((entries) => {
         this._seen = entries.at(-1).isIntersecting;
         this._follow();
+        // What came while it was off the screen.
+        if (this._seen) this._render();
       });
       this._io.observe(this);
     } else this._seen = true;
@@ -173,6 +193,7 @@ class MqttCard extends RcCard {
     this._fitWidth = undefined;
     if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
     this._seen = false;
+    this._left = true;
     this._follow();
     this._fold();
   }
@@ -197,7 +218,19 @@ class MqttCard extends RcCard {
     if (!h || !this._config) return;
     const seen = !!this._seen && !document.hidden;
     if (seen && !this._histAt) this._history();
-    const want = seen && !this._compact() && this._config.live !== false && !!h.user?.is_admin && !!h.connection?.subscribeMessage;
+    const may = !this._compact() && this._config.live !== false && !!h.user?.is_admin && !!h.connection?.subscribeMessage;
+    if (seen || this._left) {
+      clearTimeout(this._leave);
+      this._leave = null;
+      if (seen) this._left = false;
+    } else if (may && this._followed === this._config.topic) {
+      this._leave ??= setTimeout(() => {
+        this._left = true;
+        this._follow();
+      }, MQ_LEAVE);
+      return;
+    }
+    const want = seen && may;
     const key = want ? this._config.topic : null;
     if (key === (this._followed ?? null)) return;
     this._followed = key;
@@ -305,7 +338,13 @@ class MqttCard extends RcCard {
       return mqPerSecond(num(k), live ? "" : h.states[sensors[k]]?.attributes?.unit_of_measurement);
     };
     const { entities, list } = mqDevices(h, (this._memo ||= {}));
-    const quiet = mqQuiet(h, list, { now, after: (Number(c.quiet_after) || 0) * MQ_HOUR, exclude: c.exclude || [] });
+    // Looked at again when one of their entities changed, and every minute for the time that passes.
+    const q = this._quietNow;
+    const quiet =
+      q && q.list === list && q.config === c && now - q.at < 60e3 && (q.states === h.states || list.every((d) => d.ids.every((id) => q.states[id] === h.states[id])))
+        ? q.quiet
+        : mqQuiet(h, list, { now, after: (Number(c.quiet_after) || 0) * MQ_HOUR, exclude: c.exclude });
+    this._quietNow = { list, config: c, at: quiet === q?.quiet ? q.at : now, states: h.states, quiet };
     // Counted again every MQ_STEP, not at each of the home's updates: the rates would redraw the card for each of them.
     if (!this._meter) this._flowNow = null;
     else if (this._flowNow?.meter !== this._meter || this._flowNow.config !== c || now - this._flowNow.at >= MQ_STEP - 100) this._flowNow = { meter: this._meter, config: c, at: now, flow: this._meter.read(now, c.sources) };
@@ -523,8 +562,26 @@ class MqttCard extends RcCard {
     const head = this._head(m, this._config.show_subtitle !== false && sub ? `<div class="subt">${rcEsc(sub)}</div>` : "");
     const dk = this._dark() ? " dk" : "";
     const body = m.state === "none" ? `<div class="hint">${rcEsc(this._t("hint_none"))}</div>` : this._figures(m) + this._flow(m) + this._quiet(m) + this._day(m) + this._traffic(m);
-    this._paint(m.state, head + (body || `<div class="hint">${rcEsc(this._t("hint_sys"))}</div>`), "", dk);
-    this._fitDrawn();
+    const under = body || `<div class="hint">${rcEsc(this._t("hint_sys"))}</div>`;
+    // The same header: only what is under it is drawn again, so the envelopes go on their way and nothing is measured.
+    const frame = JSON.stringify([m.state, dk, head]);
+    const banner = this._frame === frame && this.shadowRoot.querySelector("ha-card > .banner[data-full]");
+    if (banner) this._under(banner, under);
+    else {
+      this._paint(m.state, head + under, "", dk);
+      this.shadowRoot.querySelector("ha-card > .banner")?.setAttribute("data-full", "");
+      this._frame = frame;
+      this._fitDrawn();
+    }
+  }
+
+  _under(banner, html) {
+    const root = this.shadowRoot;
+    const key = this._byPointer ? null : root.activeElement?.dataset?.k;
+    while (banner.nextSibling) banner.nextSibling.remove();
+    banner.insertAdjacentHTML("afterend", html);
+    this._bindAfter(root);
+    if (key) root.querySelector(`[data-k="${key}"]`)?.focus({ preventScroll: true });
   }
 
   _bindAfter(root) {

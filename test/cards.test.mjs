@@ -307,3 +307,58 @@ test("the home's updates do not count the messages again before two seconds", as
   redraw(card, hass);
   assert.notEqual(html(card), before);
 });
+
+test("more topics than kept: every message still counts, for its source", () => {
+  const m = new mq.MqMeter(0);
+  for (let i = 0; i < 12e3; i++) m.add(`zigbee2mqtt/${i}`, 100);
+  const r = m.read(60e3);
+  assert.equal(Math.round(r.total * 60), 12e3);
+  assert.equal(r.sources.length, 1);
+  assert.equal(r.sources[0].topics.length, 5001);
+  // The topics of the minute before make room for the ones of now.
+  for (let i = 0; i < 100; i++) m.add(`esphome/${i}`, 200e3);
+  assert.equal(m.read(201e3).sources[0].topics.length, 100);
+});
+
+test("off the screen: the broker is followed for half a minute more, and nothing is drawn", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const hass = makeHass({ now: NOW });
+  const card = new cards["mqtt-card"]();
+  card.setConfig({ type: "custom:mqtt-card" });
+  card.hass = hass;
+  card.connectedCallback();
+  for (let i = 0; i < 20; i++) await null;
+  const live = () => hass.subs.filter((s) => !s.off).length;
+  assert.equal(live(), 2);
+  card._seen = false;
+  card._follow();
+  let drawn = 0;
+  const { _draw } = card;
+  card._draw = function (m) {
+    drawn++;
+    _draw.call(this, m);
+  };
+  card.hass = { ...hass };
+  mq.window.tick();
+  assert.equal(drawn, 0);
+  assert.equal(live(), 2);
+  // Back before the half minute: the same subscriptions.
+  card._seen = true;
+  card._follow();
+  t.mock.timers.tick(40e3);
+  assert.equal(live(), 2);
+  assert.equal(hass.subs.length, 2);
+  card._seen = false;
+  card._follow();
+  t.mock.timers.tick(31e3);
+  for (let i = 0; i < 20; i++) await null;
+  assert.equal(live(), 0);
+  // Removed from the page: at once.
+  card._seen = true;
+  card._follow();
+  for (let i = 0; i < 20; i++) await null;
+  assert.equal(live(), 2);
+  card.disconnectedCallback();
+  for (let i = 0; i < 20; i++) await null;
+  assert.equal(live(), 0);
+});

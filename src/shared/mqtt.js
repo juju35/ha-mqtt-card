@@ -60,6 +60,7 @@ export class MqMeter {
     this.start = now;
     this.buckets = new Map();
     this.topics = new Set();
+    this.sources = new Map();
   }
 
   add(topic, now) {
@@ -69,35 +70,45 @@ export class MqMeter {
       b = new Map();
       this.buckets.set(k, b);
       for (const old of this.buckets.keys()) if (old * MQ_STEP < now - MQ_WINDOW) this.buckets.delete(old);
-    }
-    if (!this.topics.has(topic)) {
+      // Full: the topics of the last minute only, looked for once per bucket and not at each message.
       if (this.topics.size >= MQ_MAX_TOPICS) this.topics = new Set([...this.buckets.values()].flatMap((m) => [...m.keys()]));
-      if (this.topics.size >= MQ_MAX_TOPICS) return;
-      this.topics.add(topic);
     }
-    b.set(topic, (b.get(topic) || 0) + 1);
+    let name = topic;
+    if (!this.topics.has(topic)) {
+      // Too many of them: counted for its source, without its own line.
+      if (this.topics.size >= MQ_MAX_TOPICS) name = `${topic.replace(/^\/+/, "").split("/", 1)[0]}/…`;
+      else this.topics.add(topic);
+    }
+    b.set(name, (b.get(name) || 0) + 1);
   }
 
   // Messages per second, in all and by source (the busiest first), each with its topics.
-  read(now, own = []) {
+  read(now, own) {
     const secs = Math.max(1, Math.min(MQ_WINDOW, now - this.start) / 1000);
-    const by = new Map();
-    let total = 0;
+    const counts = new Map();
     for (const [k, b] of this.buckets) {
       if (k * MQ_STEP < now - MQ_WINDOW) continue;
-      for (const [topic, n] of b) {
-        total += n;
-        const s = mqSource(topic, own);
-        let e = by.get(s.key);
-        if (!e) {
-          e = { key: s.key, name: s.name, icon: s.icon, n: 0, topics: new Map() };
-          by.set(s.key, e);
-        }
-        e.n += n;
-        e.topics.set(s.rest, (e.topics.get(s.rest) || 0) + n);
-      }
+      for (const [topic, n] of b) counts.set(topic, (counts.get(topic) || 0) + n);
     }
-    const rank = (a, b) => b.rate - a.rate || a.name.localeCompare(b.name);
+    // The source of a topic does not change: worked out once, for as long as the topic is heard.
+    const sourceOf = this.own === own ? this.sources : new Map();
+    this.own = own;
+    this.sources = new Map();
+    const by = new Map();
+    let total = 0;
+    for (const [topic, n] of counts) {
+      total += n;
+      const s = sourceOf.get(topic) ?? mqSource(topic, own);
+      this.sources.set(topic, s);
+      let e = by.get(s.key);
+      if (!e) {
+        e = { key: s.key, name: s.name, icon: s.icon, n: 0, topics: new Map() };
+        by.set(s.key, e);
+      }
+      e.n += n;
+      e.topics.set(s.rest, (e.topics.get(s.rest) || 0) + n);
+    }
+    const rank = (a, b) => b.rate - a.rate || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     const sources = [...by.values()]
       .map((e) => ({ key: e.key, name: e.name, icon: e.icon, rate: e.n / secs, topics: [...e.topics].map(([name, n]) => ({ name, rate: n / secs })).sort(rank) }))
       .sort(rank);
