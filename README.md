@@ -221,7 +221,7 @@ mqtt:
 
 ## How it works
 
-- **The live view** listens to the broker through Home Assistant (`mqtt/subscribe`), which only lets administrators do so. It starts when the card comes on screen and stops when it leaves it, when the browser tab is hidden and, for the mini card, while it is folded: every message of the broker goes through the browser meanwhile. Nothing is stored: the count starts again each time
+- **The live view** listens to the broker through Home Assistant (`mqtt/subscribe`), which only lets administrators do so. It starts when the card comes on screen and stops half a minute after it leaves it or the browser tab is hidden, and at once when the mini card is folded: every message of the broker goes through the browser meanwhile. Nothing is stored: the count then starts again
 - **The count**: messages of the last 60 seconds, by topic. Retained messages, sent by the broker at the subscription, are not counted
 - **The figures**: live from the `$SYS` topics for an administrator (when the broker lets Home Assistant's user read them), else from the sensors
 - **Lost**: every entity of the device is unavailable (needs an availability topic, which Zigbee2MQTT, ESPHome and Tasmota have)
