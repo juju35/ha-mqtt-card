@@ -110,14 +110,34 @@ The Marketplace registers the dashboard resource for you: `/local/community/ha-m
 
 ## Configuration
 
-Every option but the lists is in the visual editor. In YAML:
+### Card types
+
+| Card | Type |
+|---|---|
+| MQTT Card | `custom:mqtt-card` |
+| MQTT Mini Card | `custom:mqtt-mini-card` |
+
+### Visual editor
+
+Edit a dashboard, click **Add card** and search for **MQTT Card** or **MQTT Mini Card**. Everything is found by itself; choose other sensors for the messages and the clients if you wish, the hours before a device is *Quiet*, the live view, the title, the illustration and the language. The preview updates live, and options left at their default are kept out of the generated YAML. The options marked *YAML only* below are set in YAML.
+
+### Minimal
 
 ```yaml
-# Everything found by itself
 type: custom:mqtt-card
+```
 
-# Sources of your own, two devices left out
+```yaml
+type: custom:mqtt-mini-card
+```
+
+### Full options
+
+```yaml
 type: custom:mqtt-card
+title: MQTT
+live: true
+topic: "#"
 quiet_after: 12
 sources:
   - prefix: home/boiler
@@ -126,30 +146,53 @@ sources:
 exclude:
   - Christmas lights
   - Holiday plug
-
-# Two lines on a phone dashboard
-type: custom:mqtt-mini-card
+messages: sensor.mosquitto_load_messages_received_1min
+clients: sensor.mosquitto_clients_connected
+clients_total: sensor.mosquitto_clients_total
+retained: sensor.mosquitto_retained_messages
+dropped: sensor.mosquitto_messages_dropped
+bytes_in: sensor.mosquitto_load_bytes_received_1min
+bytes_out: sensor.mosquitto_load_bytes_sent_1min
+uptime: sensor.mosquitto_uptime
+version: sensor.mosquitto_version
+show_title: true
+show_subtitle: true
+navigation_path: /lovelace/network
+illustration: true
+illustration_theme: auto
+animations: true
+language: en
 ```
 
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `live` | boolean | `true` | Both: the live view, for administrators |
-| `topic` | string | `#` | Both (YAML only): the topics listened to by the live view; narrow it (`zigbee2mqtt/#`) on a very busy broker |
-| `sources` | list | | Both (YAML only): sources of your own, `prefix` (first levels of the topics), `name` and `icon`; the longest prefix wins |
-| `quiet_after` | number | `24` | Both: hours without news after which a device is *Quiet*; `0`: only the devices offline |
-| `exclude` | list | | Both (YAML only): devices (names or ids) never listed as gone quiet |
-| `messages` | string | found by name | Both: sensor of the messages received (per minute, or per second if its unit says so); draws the 24 h curve |
-| `clients` | string | found by name | Both: sensor of the connected clients |
-| `clients_total`, `retained`, `dropped`, `bytes_in`, `bytes_out`, `uptime`, `version` | string | found by name | Both (YAML only): the broker's other sensors |
-| `title` | string | `MQTT` | Both: card title |
-| `show_title` | boolean | `true` | Both: show the title |
-| `show_subtitle` | boolean | `true` | Both: the broker's version and uptime under the title |
-| `navigation_path` | string | | Both: a tap on the header opens this dashboard path |
-| `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
-| `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme), `day` or `night` |
-| `animations` | boolean | `true` | Both: the envelopes running along the cables |
-| `zoom` | boolean | `true` | Mini card: the zoom button |
-| `language` | string | Home Assistant's | Both: one of the [languages](#translations) |
+```yaml
+type: custom:mqtt-mini-card
+zoom: true
+quiet_after: 12
+```
+
+### Options reference
+
+| Option | Card | Type | Default | Description |
+|---|---|---|---|---|
+| `live` | both | boolean | `true` | The live view, for administrators |
+| `topic` | both | string | `#` | YAML only. The topics listened to by the live view; narrow it (`zigbee2mqtt/#`) on a very busy broker |
+| `sources` | both | list | — | YAML only. Sources of your own, `prefix` (first levels of the topics), `name` and `icon`; the longest prefix wins |
+| `quiet_after` | both | number | `24` | Hours without news after which a device is *Quiet*; `0`: only the devices offline |
+| `exclude` | both | list | — | YAML only. Devices (names or ids) never listed as gone quiet |
+| `messages` | both | string | found by name | Sensor of the messages received (per minute, or per second if its unit says so); draws the 24 h curve |
+| `clients` | both | string | found by name | Sensor of the connected clients |
+| `clients_total`, `retained`, `dropped`, `bytes_in`, `bytes_out`, `uptime`, `version` | both | string | found by name | YAML only. The broker's other sensors |
+| `title` | both | string | `MQTT` | Card title |
+| `show_title` | both | boolean | `true` | Show the title |
+| `show_subtitle` | both | boolean | `true` | The broker's version and uptime under the title |
+| `navigation_path` | both | string | — | A tap on the header opens this dashboard path |
+| `illustration` | both | boolean | `true` | The illustrated header (`false`: the classic header) |
+| `illustration_theme` | both | string | `auto` | `auto` (follows the Home Assistant theme), `day` or `night` |
+| `animations` | both | boolean | `true` | The envelopes running along the cables |
+| `zoom` | mini | boolean | `true` | The zoom button |
+| `language` | both | string | Home Assistant's | One of the [languages](#translations) |
+
+"Both": the mini card uses the option in its opened view, and its visual editor offers it too, unless it is YAML only.
 
 ### The broker's sensors
 
@@ -190,6 +233,8 @@ mqtt:
       unique_id: mosquitto_version
       state_topic: $SYS/broker/version
 ```
+
+The uptime is read live from `$SYS/broker/uptime`; for the users who are not administrators, give a sensor of your own with `uptime`.
 
 ## Screenshots
 
@@ -278,6 +323,10 @@ The card's texts follow the language of Home Assistant. Currently supported:
 | Ελληνικά | `el` |
 
 Contributions for additional languages are welcome!
+
+## Credits
+
+MQTT is a trademark of OASIS Open; Eclipse Mosquitto is a trademark of the Eclipse Foundation. The other names and logos belong to their owners and are used only to identify what the cards recognise. This project is not affiliated with or endorsed by any of them.
 
 ## License
 
