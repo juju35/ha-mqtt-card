@@ -17,7 +17,15 @@
   <a href="https://mosquitto.org"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/eclipsemosquitto.svg" alt="Eclipse Mosquitto" height="48"></a>&nbsp;&nbsp;
   <a href="https://www.zigbee2mqtt.io"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/zigbee2mqtt.svg" alt="Zigbee2MQTT" height="48"></a>&nbsp;&nbsp;
   <a href="https://esphome.io"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/esphome.svg" alt="ESPHome" height="48"></a>&nbsp;&nbsp;
-  <a href="https://tasmota.github.io"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/tasmota.svg" alt="Tasmota" height="48"></a>
+  <a href="https://tasmota.github.io"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/tasmota.svg" alt="Tasmota" height="48"></a>&nbsp;&nbsp;
+  <a href="https://www.shelly.com"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/shelly.png" alt="Shelly" height="48"></a>&nbsp;&nbsp;
+  <a href="https://frigate.video"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/frigate.png" alt="Frigate" height="48"></a>&nbsp;&nbsp;
+  <a href="https://octoprint.org"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/octoprint.png" alt="OctoPrint" height="48"></a>&nbsp;&nbsp;
+  <a href="https://valetudo.cloud"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/valetudo.png" alt="Valetudo" height="48"></a>&nbsp;&nbsp;
+  <a href="https://docs.teslamate.org"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/teslamate.svg" alt="TeslaMate" height="48"></a>&nbsp;&nbsp;
+  <a href="https://owntracks.org"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/owntracks.png" alt="OwnTracks" height="48"></a>&nbsp;&nbsp;
+  <a href="https://ebusd.eu"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/ebusd.png" alt="ebusd" height="48"></a>&nbsp;&nbsp;
+  <a href="https://zwave-js.github.io/zwave-js-ui/"><img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/zwave_js.png" alt="Z-Wave JS UI" height="48"></a>
 </p>
 
 An illustrated Lovelace card for your **MQTT broker**: who talks and on which topics, the devices gone quiet, the clients, the messages over 24 h and the traffic.
@@ -50,12 +58,20 @@ An illustrated Lovelace card for your **MQTT broker**: who talks and on which to
 | | Integration | What the cards show |
 |:---:|---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/mqtt.svg" alt="MQTT" width="16"> | [MQTT](https://www.home-assistant.io/integrations/mqtt/) (built in) | The live messages, the MQTT devices and entities, the `$SYS` sensors |
-| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/eclipsemosquitto.svg" alt="Mosquitto" width="16"> | Mosquitto, as the Home Assistant app or anywhere else | Every figure of its `$SYS` topics |
+| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/eclipsemosquitto.svg" alt="Mosquitto" width="16"> | [Mosquitto](https://mosquitto.org), as the Home Assistant app or anywhere else | Every figure of its `$SYS` topics |
 | <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/zigbee2mqtt.svg" alt="Zigbee2MQTT" width="16"> | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | Named and drawn with its icon; its `last_seen` sensors tell the quiet devices apart |
 | <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/esphome.svg" alt="ESPHome" width="16"> | [ESPHome](https://esphome.io) over MQTT | Named and drawn with its icon |
 | <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/tasmota.svg" alt="Tasmota" width="16"> | [Tasmota](https://tasmota.github.io) | Its `tele`, `stat` and `cmnd` topics as one source |
+| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/shelly.png" alt="Shelly" width="16"> | [Shelly](https://www.home-assistant.io/integrations/shelly/) | Its topics as one source, over MQTT |
+| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/frigate.png" alt="Frigate" width="16"> | [Frigate](https://github.com/blakeblackshear/frigate-hass-integration) | Its events and statistics as one source |
+| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/octoprint.png" alt="OctoPrint" width="16"> | [OctoPrint](https://www.home-assistant.io/integrations/octoprint/) | Its topics as one source, with its MQTT plugin |
+| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/valetudo.png" alt="Valetudo" width="16"> | [Valetudo](https://valetudo.cloud) | The robot vacuum's topics as one source |
+| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/teslamate.svg" alt="TeslaMate" width="16"> | [TeslaMate](https://docs.teslamate.org) | The car's topics as one source |
+| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/owntracks.png" alt="OwnTracks" width="16"> | [OwnTracks](https://www.home-assistant.io/integrations/owntracks/) | The phones' positions as one source |
+| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/ebusd.png" alt="ebusd" width="16"> | [ebusd](https://www.home-assistant.io/integrations/ebusd/) | The heating's topics as one source |
+| <img src="https://raw.githubusercontent.com/juju35/ha-mqtt-card/main/images/zwave_js.png" alt="Z-Wave JS UI" width="16"> | [Z-Wave JS UI](https://zwave-js.github.io/zwave-js-ui/) | Its topics as one source, over MQTT |
 
-Shelly, Frigate, OctoPrint, Valetudo, TeslaMate, OwnTracks, rtl_433, Theengs, ebusd and Z-Wave JS UI are recognised too; anything else goes by the first level of its topics, or by the name you give it (`sources`). Another broker than Mosquitto works for the live view and the devices; its figures need sensors of your own.
+rtl_433 and Theengs are recognised too; anything else goes by the first level of its topics, or by the name you give it (`sources`). Another broker than Mosquitto works for the live view and the devices; its figures need sensors of your own.
 
 ## Prerequisites
 
