@@ -25,7 +25,9 @@ const say = (hass, topic, n = 1, extra = {}) => {
   const sub = hass.subs.find((s) => !s.off && (topic.startsWith("$SYS") ? s.msg.topic.startsWith("$SYS") : s.msg.topic === "#"));
   for (let i = 0; i < n; i++) sub.cb({ topic, payload: "", retain: false, ...extra });
 };
+// Two seconds later: the messages are counted again.
 const redraw = (card, hass) => {
+  card._flowNow = null;
   card.hass = { ...hass };
 };
 
@@ -187,6 +189,40 @@ test("the broker down is said to administrators too: every device lost, nothing 
   assert.match(html(card), /lvl-lost.*Lost: 2/s, "messages pass: the devices are lost, not the broker");
 });
 
+test("a refused subscription and a failed history are asked again a minute later, the curve kept meanwhile", async () => {
+  const hass = makeHass({ now: NOW });
+  const { callWS } = hass;
+  const subscribe = hass.connection.subscribeMessage;
+  hass.connection.subscribeMessage = async () => {
+    throw new Error("not ready");
+  };
+  const card = await make("mqtt-card", {}, hass);
+  const curve = card._hist;
+  assert.ok(curve);
+  hass.connection.subscribeMessage = subscribe;
+  mq.window.tick();
+  await settle();
+  assert.equal(hass.subs.length, 0, "not at once");
+  card._refusedAt -= 61e3;
+  mq.window.tick();
+  await settle();
+  assert.equal(hass.subs.filter((s) => !s.off).length, 2);
+  assert.equal(card._refusedAt, null);
+
+  hass.callWS = async () => {
+    throw new Error("recorder down");
+  };
+  card._histAt -= 601e3;
+  mq.window.tick();
+  await settle();
+  assert.equal(card._hist, curve);
+  hass.callWS = callWS;
+  card._histAt -= 61e3;
+  mq.window.tick();
+  await settle();
+  assert.notEqual(card._hist, curve);
+});
+
 test("an empty `sources:` or `exclude:` key, or a single value, does not break the card", async () => {
   for (const config of [{ sources: null, exclude: null }, { sources: { prefix: "home", name: "House" }, exclude: "Valve" }]) {
     const hass = makeHass({ now: NOW, devices: { Valve: ["1", 30] } });
@@ -235,4 +271,39 @@ test("charter: no filled button, tiles of 10 px, a 90 px banner", () => {
   assert.match(css, /\.banner \{[^}]*height: 90px/);
   assert.match(css, /\.row \{[^}]*border-radius: 10px/);
   assert.doesNotMatch(css, /\.btn[^{]*\{[^}]*background: var\(--(c|primary-color)\)/);
+});
+
+test("the status pill is placed again once the page's font is loaded, and after ha-card has drawn itself", async () => {
+  const card = await make("mqtt-card");
+  const heard = new Map();
+  mq.window.document.fonts = { addEventListener: (type, fn) => heard.set(type, fn), removeEventListener: (type) => heard.delete(type) };
+  let fitted = 0;
+  card._fitPill = () => fitted++;
+  card.connectedCallback();
+  heard.get("loadingdone")();
+  assert.equal(fitted, 1);
+  // Home Assistant's ha-card has no size before its own drawing: measured after it.
+  let drawn;
+  card.shadowRoot.querySelector = () => ({ updateComplete: new Promise((r) => (drawn = r)) });
+  card._fitDrawn();
+  assert.equal(fitted, 1);
+  drawn();
+  await settle();
+  assert.equal(fitted, 2);
+  card.disconnectedCallback();
+  assert.equal(heard.size, 0);
+  delete mq.window.document.fonts;
+});
+
+test("the home's updates do not count the messages again before two seconds", async () => {
+  const hass = makeHass({ now: NOW });
+  const card = await make("mqtt-card", {}, hass);
+  say(hass, "esphome/board", 5);
+  redraw(card, hass);
+  const before = html(card);
+  say(hass, "esphome/board", 50);
+  card.hass = { ...hass };
+  assert.equal(html(card), before);
+  redraw(card, hass);
+  assert.notEqual(html(card), before);
 });

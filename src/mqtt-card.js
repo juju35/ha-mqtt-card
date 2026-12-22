@@ -7,6 +7,8 @@
 const MQ_HOUR = 36e5;
 // The 24 h curve is read again every 10 min, and drawn in half hours.
 const MQ_REFRESH = 10 * 60e3;
+// What Home Assistant refused or failed to answer (it is starting, MQTT is reloading) is asked again after this long.
+const MQ_RETRY = 60e3;
 const MQ_SLOTS = 48;
 // One loop of the envelopes along the cables (s).
 const MQ_LOOP = 3;
@@ -128,7 +130,12 @@ class MqttCard extends RcCard {
     // Live: redrawn with the counts of the last minute; the curve is read again now and then.
     this._timer ??= setInterval(() => {
       if (this._meter) this._render();
-      if (this._seen && this._histAt && Date.now() - this._histAt > MQ_REFRESH) this._history();
+      const now = Date.now();
+      if (this._seen && this._histAt && now - this._histAt > (this._histFailed ? MQ_RETRY : MQ_REFRESH)) this._history();
+      if (this._refusedAt && now - this._refusedAt > MQ_RETRY) {
+        this._followed = null;
+        this._follow();
+      }
     }, MQ_STEP);
     // Followed only on screen: every message of the broker comes through Home Assistant's connection.
     if (typeof IntersectionObserver === "function") {
@@ -148,6 +155,9 @@ class MqttCard extends RcCard {
       });
       this._resize.observe(this);
     }
+    // The page's font can come after the first drawing: the title is wider with it, the pill is placed again.
+    this._onFonts ??= () => this._fitPill();
+    document.fonts?.addEventListener?.("loadingdone", this._onFonts);
     this._follow();
   }
 
@@ -159,6 +169,7 @@ class MqttCard extends RcCard {
     this._timer = undefined;
     this._io?.disconnect();
     this._resize?.disconnect();
+    document.fonts?.removeEventListener?.("loadingdone", this._onFonts);
     this._fitWidth = undefined;
     if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
     this._seen = false;
@@ -193,6 +204,7 @@ class MqttCard extends RcCard {
     for (const sub of this._subs || []) sub.then((off) => off?.()).catch(() => {});
     this._subs = [];
     this._meter = null;
+    this._refusedAt = null;
     if (!want) return;
     const meter = new MqMeter(Date.now());
     const listen = (topic, on) => {
@@ -208,8 +220,10 @@ class MqttCard extends RcCard {
         this._meter = meter;
         this._render();
       })
-      // Refused (no MQTT integration, or no right to it): what the sensors say.
-      .catch(() => {});
+      // Refused (MQTT not ready, or no right to it): what the sensors say, until the next try.
+      .catch(() => {
+        if (this._followed === key) this._refusedAt = Date.now();
+      });
     listen("$SYS/broker/#", (m) => {
       const k = MQ_SYS[m?.topic];
       if (k) this._sys[k] = m.payload;
@@ -227,6 +241,9 @@ class MqttCard extends RcCard {
     const r = await h
       .callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false })
       .catch(() => null);
+    // No answer: the curve already there stays.
+    this._histFailed = !r;
+    if (!r) return;
     const slots = Array.from({ length: MQ_SLOTS }, () => []);
     for (const p of r?.[id] || []) {
       const v = Number.parseFloat(p.s);
@@ -289,7 +306,10 @@ class MqttCard extends RcCard {
     };
     const { entities, list } = mqDevices(h, (this._memo ||= {}));
     const quiet = mqQuiet(h, list, { now, after: (Number(c.quiet_after) || 0) * MQ_HOUR, exclude: c.exclude || [] });
-    const flow = this._meter?.read(now, c.sources) ?? null;
+    // Counted again every MQ_STEP, not at each of the home's updates: the rates would redraw the card for each of them.
+    if (!this._meter) this._flowNow = null;
+    else if (this._flowNow?.meter !== this._meter || this._flowNow.config !== c || now - this._flowNow.at >= MQ_STEP - 100) this._flowNow = { meter: this._meter, config: c, at: now, flow: this._meter.read(now, c.sources) };
+    const flow = this._flowNow?.flow ?? null;
     const figures = { clients: num("clients"), clients_total: num("clients_total"), retained: num("retained"), dropped: num("dropped") };
     const found = entities || flow || Object.values(sensors).some(Boolean);
     const lost = quiet.list.filter((d) => d.kind === "lost").length;
@@ -376,6 +396,13 @@ class MqttCard extends RcCard {
       const banner = row.closest(".banner");
       mqPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
+  }
+
+  // After a drawing: Home Assistant's ha-card draws itself a moment after it is created, nothing has a size before.
+  _fitDrawn() {
+    const drawn = this.shadowRoot.querySelector?.("ha-card")?.updateComplete;
+    if (drawn?.then) drawn.then(() => this._fitPill());
+    else this._fitPill();
   }
 
   // Clients, retained and dropped messages; without the live view, the messages per second too.
@@ -497,7 +524,7 @@ class MqttCard extends RcCard {
     const dk = this._dark() ? " dk" : "";
     const body = m.state === "none" ? `<div class="hint">${rcEsc(this._t("hint_none"))}</div>` : this._figures(m) + this._flow(m) + this._quiet(m) + this._day(m) + this._traffic(m);
     this._paint(m.state, head + (body || `<div class="hint">${rcEsc(this._t("hint_sys"))}</div>`), "", dk);
-    this._fitPill();
+    this._fitDrawn();
   }
 
   _bindAfter(root) {
@@ -710,7 +737,7 @@ class MqttMiniCard extends rcMini(MqttCard, "mqtt-mini-card", "") {
     const root = this.shadowRoot;
     if (c.illustration !== false && c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     for (const el of root.querySelectorAll(".r[data-id]")) el.addEventListener("click", () => rcMoreInfo(this, el.dataset.id));
-    this._fitPill();
+    this._fitDrawn();
   }
 }
 
