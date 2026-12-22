@@ -178,6 +178,25 @@ test("states: lost, quiet, connected, offline, no MQTT at all, nothing to show",
   assert.match(html(await make("mqtt-card", {}, none)), /No MQTT entity found/);
 });
 
+test("the broker down is said to administrators too: every device lost, nothing heard", async () => {
+  const hass = makeHass({ now: NOW, sensors: false, devices: { Plug: ["unavailable", 1], Board: ["unavailable", 1] } });
+  const card = await make("mqtt-card", {}, hass);
+  assert.match(html(card), /lvl-offline/);
+  say(hass, "esphome/board", 3);
+  redraw(card, hass);
+  assert.match(html(card), /lvl-lost.*Lost: 2/s, "messages pass: the devices are lost, not the broker");
+});
+
+test("an empty `sources:` or `exclude:` key, or a single value, does not break the card", async () => {
+  for (const config of [{ sources: null, exclude: null }, { sources: { prefix: "home", name: "House" }, exclude: "Valve" }]) {
+    const hass = makeHass({ now: NOW, devices: { Valve: ["1", 30] } });
+    const card = await make("mqtt-card", config, hass);
+    say(hass, "home/door", 2);
+    redraw(card, hass);
+    assert.match(html(card), config.sources ? /lvl-ok.*House/s : /lvl-quiet/);
+  }
+});
+
 test("names from the broker and from Home Assistant are escaped", async () => {
   const hass = makeHass({ now: NOW, devices: { "<img src=x>": ["unavailable", 2] } });
   const card = await make("mqtt-card", {}, hass);

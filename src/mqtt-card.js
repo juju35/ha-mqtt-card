@@ -295,7 +295,8 @@ class MqttCard extends RcCard {
     const lost = quiet.list.filter((d) => d.kind === "lost").length;
     let state;
     if (!found) state = "none";
-    else if (!flow && quiet.known && quiet.lost === quiet.known) state = "offline";
+    // Every device lost and nothing said for a minute, live or not: the broker is down, not each device.
+    else if (!flow?.total && quiet.known && quiet.lost === quiet.known) state = "offline";
     else if (lost) state = "lost";
     else if (quiet.list.length) state = "quiet";
     else state = "ok";

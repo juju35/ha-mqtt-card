@@ -36,7 +36,7 @@ const MQ_KNOWN = {
 // The source of a topic: `{ key, name, icon, rest }`. The config's own sources first (the longest prefix wins), then the
 // well-known first levels, else the first level itself.
 export const mqSource = (topic, own = []) => {
-  const mine = own
+  const mine = [own ?? []].flat()
     .filter((s) => s?.prefix && (topic === s.prefix || topic.startsWith(`${String(s.prefix).replace(/\/$/, "")}/`)))
     .sort((a, b) => b.prefix.length - a.prefix.length)[0];
   if (mine) {
@@ -169,7 +169,7 @@ export const mqDevices = (hass, store) =>
 // Lost: every entity of the device is unavailable. Quiet: its "last seen" sensor, or without one its newest measurement,
 // is older than `after` ms (a door contact that says nothing for a week is not quiet, it is closed).
 export const mqQuiet = (hass, devices, { now, after, exclude = [] }) => {
-  const skip = new Set(exclude.map((x) => String(x).toLowerCase()));
+  const skip = new Set([exclude ?? []].flat().map((x) => String(x).toLowerCase()));
   const out = [];
   let lost = 0;
   let known = 0;
