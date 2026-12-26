@@ -1,6 +1,6 @@
 {
   "name": "ha-mqtt-card",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Illustrated Lovelace card for Home Assistant: the MQTT broker, who talks and on which topics, and the devices gone quiet",
   "repository": {
     "type": "git",
