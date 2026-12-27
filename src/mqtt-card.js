@@ -429,8 +429,19 @@ class MqttCard extends RcCard {
       </div>`;
   }
 
-  // The status pill's place, on the banner and on the classic header (see mqPlacePill).
+  // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
   _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
+  // The status pill's place, on the banner and on the classic header (see mqPlacePill).
+  _measurePill() {
     for (const row of this.shadowRoot?.querySelectorAll?.(".trow") || []) {
       const banner = row.closest(".banner");
       mqPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
@@ -591,7 +602,7 @@ class MqttCard extends RcCard {
 
   _bindAfter(root) {
     const on = (sel, fn) => {
-      for (const el of root.querySelectorAll(sel)) el.addEventListener("click", () => fn(el));
+      for (const el of root.querySelectorAll(sel)) rcOn(el, "click", () => fn(el));
     };
     const redraw = () => {
       this._sig = null;
@@ -798,7 +809,7 @@ class MqttMiniCard extends rcMini(MqttCard, "mqtt-mini-card", "") {
     if (!drawn) return;
     const root = this.shadowRoot;
     if (c.illustration !== false && c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
-    for (const el of root.querySelectorAll(".r[data-id]")) el.addEventListener("click", () => rcMoreInfo(this, el.dataset.id));
+    for (const el of root.querySelectorAll(".r[data-id]")) rcOn(el, "click", () => rcMoreInfo(this, el.dataset.id));
     this._fitDrawn();
   }
 }
