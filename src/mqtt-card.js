@@ -566,13 +566,18 @@ class MqttCard extends RcCard {
     // The same header: only what is under it is drawn again, so the envelopes go on their way and nothing is measured.
     const frame = JSON.stringify([m.state, dk, head]);
     const banner = this._frame === frame && this.shadowRoot.querySelector("ha-card > .banner[data-full]");
-    if (banner) this._under(banner, under);
-    else {
+    if (banner) {
+      // The same again (decimals that nothing shows): left alone.
+      if (under === this._below) return;
+      this._content = null;
+      this._under(banner, under);
+    } else {
       this._paint(m.state, head + under, "", dk);
       this.shadowRoot.querySelector("ha-card > .banner")?.setAttribute("data-full", "");
       this._frame = frame;
       this._fitDrawn();
     }
+    this._below = under;
   }
 
   _under(banner, html) {
@@ -787,9 +792,10 @@ class MqttMiniCard extends rcMini(MqttCard, "mqtt-mini-card", "") {
             .join("");
     const c = this._config;
     const dk = this._dark() ? " dk" : "";
-    if (c.illustration !== false)
-      this._fill(`lvl-${m.state} bn${dk}`, this._head(m, chips ? `<div class="rs">${chips}</div>` : ""));
-    else this._paintMini({ level: m.state, icon: "mdi:message-processing", status: this._status(m), chips, cls: dk, bindChips: false, title: m.name });
+    const drawn = c.illustration !== false
+      ? this._fill(`lvl-${m.state} bn${dk}`, this._head(m, chips ? `<div class="rs">${chips}</div>` : ""))
+      : this._paintMini({ level: m.state, icon: "mdi:message-processing", status: this._status(m), chips, cls: dk, bindChips: false, title: m.name });
+    if (!drawn) return;
     const root = this.shadowRoot;
     if (c.illustration !== false && c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     for (const el of root.querySelectorAll(".r[data-id]")) el.addEventListener("click", () => rcMoreInfo(this, el.dataset.id));
